@@ -55,38 +55,8 @@
     },
 } %}
 
-<div class="mo-group-link card" id="{{ container_id }}" data-mo-config="{{ config|json_encode }}">
+<div class="mo-group-link card" id="{{ container_id }}" data-mo-config="{{ config|json_encode }}" data-mo-library="{{ js_path('lib/cytoscape.js') }}">
     {{ include('@moreoptions/components/group_link/editor.html.twig') }}
 </div>
 
-<script src="{{ js_path('/plugins/moreoptions/js/escalation_graph.js', {'version': script_version}) }}"></script>
-<script>
-    // The library of the impact analysis (see Impact::loadLibs()), loaded once in the page: loaded
-    // again when the tab is reloaded, it would fail to register its elements again.
-    (() => {
-        const container = document.getElementById('{{ container_id|e('js') }}');
-        const start = () => new GlpiPluginMoreoptionsEscalationGraph(container);
-        const load = () => {
-            if (window.cytoscape !== undefined) {
-                start();
-            } else {
-                $.ajax({ url: '{{ js_path('lib/cytoscape.js')|e('js') }}', dataType: 'script', cache: true })
-                    .done(start)
-                    .fail(() => glpi_toast_error('{{ config.strings.load_error|e('js') }}'));
-            }
-        };
-        // Cytoscape.js measures its container: the graph is only started once shown (the editor
-        // being hidden until the "Escalate" tab of the configuration is opened).
-        if (container.offsetWidth > 0) {
-            load();
-        } else {
-            const observer = new ResizeObserver(() => {
-                if (container.offsetWidth > 0) {
-                    observer.disconnect();
-                    load();
-                }
-            });
-            observer.observe(container);
-        }
-    })();
-</script>
+{{ call('Html::script', ['/plugins/moreoptions/js/escalation_graph.js', {'version': script_version}, false])|raw }}
