@@ -909,3 +909,33 @@ window.GlpiPluginMoreoptionsEscalationGraph = class {
         this.container.addEventListener('dragend', end);
     }
 };
+
+// Starts the editors rendered by templates/group_link.html.twig.
+// The library of the impact analysis (see Impact::loadLibs()), loaded once in the page: loaded
+// again when the tab is reloaded, it would fail to register its elements again.
+document.querySelectorAll('.mo-group-link[data-mo-library]:not([data-mo-started])').forEach((container) => {
+    container.setAttribute('data-mo-started', '');
+    const start = () => new GlpiPluginMoreoptionsEscalationGraph(container);
+    const load = () => {
+        if (window.cytoscape !== undefined) {
+            start();
+        } else {
+            $.ajax({ url: container.dataset.moLibrary, dataType: 'script', cache: true })
+                .done(start)
+                .fail(() => glpi_toast_error(JSON.parse(container.dataset.moConfig).strings.load_error));
+        }
+    };
+    // Cytoscape.js measures its container: the graph is only started once shown (the editor
+    // being hidden until the "Escalate" tab of the configuration is opened).
+    if (container.offsetWidth > 0) {
+        load();
+    } else {
+        const observer = new ResizeObserver(() => {
+            if (container.offsetWidth > 0) {
+                observer.disconnect();
+                load();
+            }
+        });
+        observer.observe(container);
+    }
+});

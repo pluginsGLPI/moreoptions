@@ -66,7 +66,7 @@
  #}
 
 <div class="asset mo-config">
-    <form id="mo-config-form-{{ rand }}" action="{{ path('plugins/moreoptions/front/config.form.php') }}" method="post">
+    <form id="mo-config-form-{{ rand }}" data-moreoptions-config-form data-mo-rand="{{ rand }}" data-mo-inherit="{{ config_parent }}" action="{{ path('plugins/moreoptions/front/config.form.php') }}" method="post">
         <ul class="nav nav-tabs" role="tablist">
             {% for tab in tabs %}
                 <li class="nav-item">
@@ -192,72 +192,4 @@
     </div>
 </div>
 
-<script>
-    (() => {
-        // The page is reloaded once saved: back on the tab it was saved from.
-        const form = document.getElementById('mo-config-form-{{ rand }}');
-        const key = 'moreoptions_config_tab';
-        try {
-            const saved = sessionStorage.getItem(key);
-            sessionStorage.removeItem(key);
-            const tab = saved !== null ? form.querySelector(`[data-mo-tab="${CSS.escape(saved)}"]`) : null;
-            if (tab !== null) {
-                bootstrap.Tab.getOrCreateInstance(tab).show();
-            }
-        } catch {
-            // No storage (private browsing): the first tab is shown.
-        }
-
-        form.addEventListener('submit', () => {
-            try {
-                sessionStorage.setItem(key, form.querySelector('.nav-link.active')?.dataset.moTab ?? '');
-            } catch {
-                // Same
-            }
-        });
-    })();
-</script>
-
-<script>
-    (() => {
-        const form = document.getElementById('mo-config-form-{{ rand }}');
-        const tree = document.getElementById('mo-escalation-tree-{{ rand }}');
-        // The buttons of the form give way to the one below the tree.
-        const buttons = form.querySelector('.form-button-separator');
-        const show = (tab_id) => {
-            const is_filter = tab_id === 'mo-tab-escalate_filter-{{ rand }}';
-            tree.classList.toggle('d-none', !is_filter);
-            buttons?.classList.toggle('d-none', is_filter);
-        };
-        document.querySelectorAll('[id^="mo-tab-"][id$="-{{ rand }}"]').forEach((tab) => {
-            tab.addEventListener('shown.bs.tab', () => show(tab.id));
-        });
-        show(form.querySelector('.nav-link.active')?.id);
-
-        // "Inherit" and the profiles exclude each other: choosing one removes the other(s).
-        const inherit = '{{ config_parent }}';
-        $(form).find('.mo-profiles select').on('select2:select', (event) => {
-            const chosen = event.params.data.id;
-            const values = $(event.target).val() ?? [];
-            const kept = chosen === inherit ? [inherit] : values.filter(value => value !== inherit);
-            if (kept.length !== values.length) {
-                $(event.target).val(kept).trigger('change');
-            }
-        });
-
-        tree.querySelector('[data-mo-save-all]')?.addEventListener('click', (event) => {
-            const button = event.currentTarget;
-            const editor = [...(window.GlpiPluginMoreoptionsEscalationGraph?.instances ?? [])]
-                .find(instance => tree.contains(instance.container));
-            button.disabled = true;
-            // The settings are only saved once the tree is: a refused tree shows why, and keeps both.
-            (editor?.save() ?? Promise.resolve(true)).then((saved) => {
-                if (saved) {
-                    form.requestSubmit(form.querySelector('button[name="update"]'));
-                } else {
-                    button.disabled = false;
-                }
-            });
-        });
-    })();
-</script>
+{{ call('Html::script', ['/plugins/moreoptions/js/moreoptions.js', {'version': constant('PLUGIN_MOREOPTIONS_VERSION')}, false])|raw }}

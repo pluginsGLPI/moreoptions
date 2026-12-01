@@ -41,26 +41,5 @@
  # AJAX round-trip entirely, so the styled server-side message never got a chance to show, and a
  # native `alert()` popup isn't reachable through accessible/role-based locators anyway.
  #}
-<span id="{{ marker_id }}" style="display: none;" aria-hidden="true"></span>
-<script>
-(function() {
-    var fieldLabels = {{ field_labels|json_encode|raw }};
-    var marker = document.getElementById({{ marker_id|json_encode|raw }});
-    var form = marker ? marker.closest('form') : null;
-    if (!form) {
-        return;
-    }
-
-    Object.keys(fieldLabels).forEach(function(name) {
-        var fieldContainer = form.querySelector('[data-testid="form-field-' + name + '"]');
-        var label = fieldContainer ? fieldContainer.querySelector('label') : null;
-        if (label && !label.querySelector('.moreoptions-required-mark')) {
-            var mark = document.createElement('span');
-            mark.className = 'required moreoptions-required-mark';
-            mark.textContent = '*';
-            label.appendChild(document.createTextNode(' '));
-            label.appendChild(mark);
-        }
-    });
-})();
-</script>
+<span id="{{ marker_id }}" data-moreoptions-mandatory-fields="{{ field_labels|json_encode }}" style="display: none;" aria-hidden="true"></span>
+{{ call('Html::script', ['/plugins/moreoptions/js/moreoptions.js', {'version': constant('PLUGIN_MOREOPTIONS_VERSION')}, false])|raw }}
