@@ -36,7 +36,19 @@ namespace GlpiPlugin\Moreoptions\Tests;
 use Auth;
 use Glpi\Tests\DbTestCase;
 use GlpiPlugin\Moreoptions\Config;
+use Group;
+use Group_User;
+use Notification;
+use Notification_NotificationTemplate;
+use NotificationTarget;
+use NotificationTemplate;
+use NotificationTemplateTranslation;
+use Profile;
+use Profile_User;
+use QueuedNotification;
 use Session;
+use User;
+use UserEmail;
 
 abstract class MoreOptionsTestCase extends DbTestCase
 {
@@ -181,5 +193,111 @@ abstract class MoreOptionsTestCase extends DbTestCase
         $_SESSION['glpiactiveentities_string'] ??= '';
 
         $_SESSION['glpiactiveentities'] ??= [];
+    }
+
+    /**
+     * Enable the mail notifications, with an "assign_group" notification of the given itemtype sent to
+     * the groups and technicians in charge.
+     */
+    protected function enableAssignGroupNotification(string $itemtype): void
+    {
+        global $CFG_GLPI;
+
+        $CFG_GLPI['use_notifications']     = 1;
+        $CFG_GLPI['notifications_mailing'] = 1;
+
+        $notification = $this->createItem(Notification::class, [
+            'name'         => 'Group in charge test - ' . $itemtype,
+            'itemtype'     => $itemtype,
+            'event'        => 'assign_group',
+            'is_active'    => 1,
+            'is_recursive' => 1,
+            'entities_id'  => 0,
+        ]);
+        $template = $this->createItem(NotificationTemplate::class, [
+            'name'     => 'Group in charge test template - ' . $itemtype,
+            'itemtype' => $itemtype,
+        ]);
+        $this->createItem(NotificationTemplateTranslation::class, [
+            'notificationtemplates_id' => $template->getID(),
+            'language'                 => '',
+            'subject'                  => 'Group in charge',
+            'content_text'             => 'Group in charge',
+            'content_html'             => 'Group in charge',
+        ]);
+        $this->createItem(Notification_NotificationTemplate::class, [
+            'notifications_id'         => $notification->getID(),
+            'mode'                     => 'mailing',
+            'notificationtemplates_id' => $template->getID(),
+        ]);
+        foreach ([Notification::ASSIGN_GROUP, Notification::ASSIGN_TECH] as $target) {
+            $this->createItem(NotificationTarget::class, [
+                'notifications_id' => $notification->getID(),
+                'type'             => Notification::USER_TYPE,
+                'items_id'         => $target,
+            ]);
+        }
+    }
+
+    /**
+     * Create a user with an email and a profile on the given entity, so that they can be notified.
+     */
+    protected function createNotifiableUser(int $entities_id): User
+    {
+        $profile = new Profile();
+        $this->assertTrue($profile->getFromDBByCrit(['name' => 'Technician']));
+
+        $user = $this->createItem(User::class, ['name' => $this->getUniqueString()]);
+        $this->createItem(UserEmail::class, [
+            'users_id'   => $user->getID(),
+            'is_default' => 1,
+            'email'      => $this->getNotifiableUserEmail($user),
+        ]);
+        $this->createItem(Profile_User::class, [
+            'users_id'     => $user->getID(),
+            'profiles_id'  => $profile->getID(),
+            'entities_id'  => $entities_id,
+            'is_recursive' => 1,
+        ]);
+
+        return $user;
+    }
+
+    protected function getNotifiableUserEmail(User $user): string
+    {
+        return strtolower($user->fields['name']) . '@glpi-test.local';
+    }
+
+    /**
+     * Add a notifiable member to the given group.
+     *
+     * @return string The email of the member
+     */
+    protected function addGroupMemberWithEmail(Group $group): string
+    {
+        $user = $this->createNotifiableUser((int) $group->fields['entities_id']);
+        $this->createItem(Group_User::class, [
+            'groups_id' => $group->getID(),
+            'users_id'  => $user->getID(),
+        ]);
+
+        return $this->getNotifiableUserEmail($user);
+    }
+
+    /**
+     * Recipients of the queued "assign_group" notifications of the given item.
+     *
+     * @return array<string>
+     */
+    protected function getAssignGroupRecipients(string $itemtype, int $items_id): array
+    {
+        return array_map(
+            static fn(array $row): string => (string) $row['recipient'],
+            array_values((new QueuedNotification())->find([
+                'itemtype' => $itemtype,
+                'items_id' => $items_id,
+                'event'    => 'assign_group',
+            ])),
+        );
     }
 }

@@ -48,6 +48,7 @@ use Glpi\RichText\RichText;
 use Group;
 use ITILFollowup;
 use Migration;
+use NotificationEvent;
 use Problem;
 use Session;
 use Ticket;
@@ -219,6 +220,8 @@ class Escalation extends CommonDBTM
                     'users_id'          => $row['users_id'],
                     'can_edit'          => false,
                     'timeline_position' => CommonITILObject::TIMELINE_LEFT,
+                    // Read by the notifications on the item
+                    'date'              => $row['date_creation'],
                     'date_creation'     => $row['date_creation'],
                     'date_mod'          => $row['date_mod'],
                     'is_private'        => $row['is_private'],
@@ -450,7 +453,7 @@ class Escalation extends CommonDBTM
     /**
      * Applies the escalation to the escalated item, through the group link hook (see
      * self::escalate()): assigns the target group with `_plugin_moreoptions_escalade`, which drops
-     * the other assigned groups.
+     * the other assigned groups. Its notification is deferred until they are dropped.
      */
     public function post_addItem()
     {
@@ -469,6 +472,7 @@ class Escalation extends CommonDBTM
             'groups_id'                    => (int) $this->fields['groups_id'],
             'type'                         => CommonITILActor::ASSIGN,
             '_plugin_moreoptions_escalade' => true,
+            '_disablenotif'                => true,
         ]);
 
         if ((int) ($this->input['add_me_as_observer'] ?? 0) === 1) {
@@ -650,6 +654,9 @@ class Escalation extends CommonDBTM
 
         self::removeTechnician($item);
         self::changeStatusAfterEscalation($item);
+
+        // Raised once the previous actors are dropped, so that they are not notified as in charge.
+        NotificationEvent::raiseEvent('assign_group', $item);
     }
 
     /**

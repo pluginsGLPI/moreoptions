@@ -168,6 +168,56 @@ class EscalationTest extends MoreOptionsTestCase
      * @param class-string<CommonITILObject> $itemtype
      */
     #[DataProvider('itemtypeProvider')]
+    public function testEscalationNotifiesOnlyTheTargetGroup(string $itemtype): void
+    {
+        $this->login();
+        $entities_id = $this->getTestRootEntity(true);
+        $this->assertIsInt($entities_id);
+        $this->enableEscalation($entities_id, ['escalate_remove_technician' => 1]);
+        $this->enableAssignGroupNotification($itemtype);
+
+        $source_group = $this->createGroup($entities_id, 'Source group');
+        $target_group = $this->createGroup($entities_id, 'Target group');
+        $source_email = $this->addGroupMemberWithEmail($source_group);
+        $target_email = $this->addGroupMemberWithEmail($target_group);
+
+        $item = $this->createItem($itemtype, [
+            'name'        => 'Test escalation',
+            'content'     => 'Test content',
+            'entities_id' => $entities_id,
+        ]);
+        $this->assertInstanceOf(CommonITILObject::class, $item);
+        $this->createItem($item->grouplinkclass, [
+            $item->getForeignKeyField() => $item->getID(),
+            'groups_id'                 => $source_group->getID(),
+            'type'                      => CommonITILActor::ASSIGN,
+            '_disablenotif'             => true,
+        ]);
+        $technician = $this->createNotifiableUser($entities_id);
+        $this->createItem($item->userlinkclass, [
+            $item->getForeignKeyField() => $item->getID(),
+            'users_id'                  => $technician->getID(),
+            'type'                      => CommonITILActor::ASSIGN,
+            '_disablenotif'             => true,
+        ]);
+
+        $this->createItem(Escalation::class, [
+            'itemtype'  => $item::class,
+            'items_id'  => $item->getID(),
+            'groups_id' => $target_group->getID(),
+        ]);
+
+        $recipients = $this->getAssignGroupRecipients($itemtype, $item->getID());
+        $this->assertContains($target_email, $recipients);
+        $this->assertNotContains($source_email, $recipients);
+        // Dropped by the escalation: not in charge anymore
+        $this->assertNotContains($this->getNotifiableUserEmail($technician), $recipients);
+    }
+
+    /**
+     * @param class-string<CommonITILObject> $itemtype
+     */
+    #[DataProvider('itemtypeProvider')]
     public function testEscalationToAlreadyAssignedGroupIsRefused(string $itemtype): void
     {
         $this->login();

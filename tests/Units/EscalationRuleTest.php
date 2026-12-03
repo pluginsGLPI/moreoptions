@@ -47,6 +47,7 @@ use Group;
 use Migration;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Problem;
+use QueuedNotification;
 use Rule;
 use RuleAction;
 use RuleChange;
@@ -160,6 +161,43 @@ class EscalationRuleTest extends MoreOptionsTestCase
             'itemtype' => $itemtype,
             'items_id' => $item->getID(),
         ]));
+    }
+
+    /**
+     * @param class-string<CommonITILObject>     $itemtype
+     * @param class-string<RuleCommonITILObject> $rule_class
+     */
+    #[DataProvider('itemtypeProvider')]
+    public function testEscalationOnUpdateNotifiesOnlyTheTargetGroup(string $itemtype, string $rule_class): void
+    {
+        $this->login();
+        $entities_id = $this->getTestRootEntity(true);
+        $this->assertIsInt($entities_id);
+        $this->configureEscalation($entities_id, ['escalate_is_active' => 1]);
+        $this->enableAssignGroupNotification($itemtype);
+
+        $source_group = $this->createGroup($entities_id, 'Source group');
+        $target_group = $this->createGroup($entities_id, 'Target group');
+        $source_email = $this->addGroupMemberWithEmail($source_group);
+        $target_email = $this->addGroupMemberWithEmail($target_group);
+        $this->createEscalationRule($rule_class, RuleCommonITILObject::ONUPDATE, $target_group);
+
+        $item = $this->createItem($itemtype, [
+            'name'              => 'Test escalation',
+            'content'           => 'Test content',
+            'entities_id'       => $entities_id,
+            '_groups_id_assign' => $source_group->getID(),
+        ]);
+        $this->assertInstanceOf(CommonITILObject::class, $item);
+
+        // Only the notifications of the escalation are checked
+        (new QueuedNotification())->deleteByCriteria(['itemtype' => $itemtype, 'items_id' => $item->getID()], true);
+
+        $this->updateItem($itemtype, $item->getID(), ['name' => 'Please escalate-me']);
+
+        $recipients = $this->getAssignGroupRecipients($itemtype, $item->getID());
+        $this->assertContains($target_email, $recipients);
+        $this->assertNotContains($source_email, $recipients);
     }
 
     /**
