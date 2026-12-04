@@ -116,7 +116,7 @@
 
     <div class="mo-gl-body">
         <div class="mo-gl-canvas" {{ canedit ? 'data-mo-drop-zone' }} data-mo-cy></div>
-        <script type="application/json" data-mo-elements>{{ elements|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP'))|raw }}</script>
+        <span hidden data-mo-elements="{{ elements|json_encode }}"></span>
 
         <div class="mo-gl-side">
             {% if error is not null %}
