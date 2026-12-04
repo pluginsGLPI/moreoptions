@@ -181,7 +181,7 @@ window.GlpiPluginMoreoptionsEscalationGraph = class {
 
         // Get the elements of the graph to get data
         const form = this.form;
-        const elements = JSON.parse(this.container.querySelector('[data-mo-elements]').textContent);
+        const elements = JSON.parse(this.container.querySelector('[data-mo-elements]').dataset.moElements);
         elements.edges.forEach((edge) => { edge.data.color = this.resolveColor(edge.data.color); });
 
         // Animation of the groups moving to their new position
@@ -920,7 +920,14 @@ document.querySelectorAll('.mo-group-link[data-mo-library]:not([data-mo-started]
         if (window.cytoscape !== undefined) {
             start();
         } else {
-            $.ajax({ url: container.dataset.moLibrary, dataType: 'script', cache: true })
+            // `scriptAttrs`: loaded by a `<script src>` with the CSP nonce, jQuery evaluating the
+            // fetched code as an inline script otherwise (blocked by the CSP of GLPI).
+            $.ajax({
+                url: container.dataset.moLibrary,
+                dataType: 'script',
+                cache: true,
+                scriptAttrs: CFG_GLPI.csp_nonce ? { nonce: CFG_GLPI.csp_nonce } : undefined,
+            })
                 .done(start)
                 .fail(() => glpi_toast_error(JSON.parse(container.dataset.moConfig).strings.load_error));
         }
