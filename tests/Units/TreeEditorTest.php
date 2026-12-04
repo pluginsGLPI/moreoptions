@@ -596,7 +596,7 @@ final class TreeEditorTest extends EscalationTestCase
 
         // The graph, drawn by Cytoscape.js from its elements
         $this->assertStringContainsString('data-mo-cy', $html);
-        $this->assertStringContainsString('"id":"' . EscalationLink::key($ids['A'], $ids['B']) . '"', $html);
+        $this->assertStringContainsString(htmlescape('"id":"' . EscalationLink::key($ids['A'], $ids['B']) . '"'), $html);
         // The panel of the selected link, with its groups
         $this->assertStringContainsString('data-mo-action="select_node" data-mo-group="' . $ids['A'] . '"', $html);
         $this->assertStringContainsString('class="alert alert-info', $html);
