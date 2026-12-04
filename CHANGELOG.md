@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - Reduce the database queries made to read the entity configuration
 - Ship the plugin stylesheet as plain CSS instead of SCSS
+- Notify only the target group, not the previously assigned ones, of an escalation
 
 ## [1.0.1] - 2026-11-06
 
