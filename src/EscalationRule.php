@@ -158,6 +158,7 @@ final class EscalationRule
             if (!in_array($groups_id, array_map(intval(...), $assigned), true)) {
                 $assigned[] = $groups_id;
             }
+
             $item->input['_groups_id_assign'] = $assigned;
         }
 
