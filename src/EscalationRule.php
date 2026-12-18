@@ -147,9 +147,19 @@ final class EscalationRule
             return;
         }
 
-        // Assigned groups: only the target one remains.
-        $item->input['_groups_id_assign'] = [$groups_id];
-        unset($item->input['_additional_groups_assigns'], $item->input['_groups_id_assign_deleted']);
+        if (Escalation::removesPreviousGroups($item)) {
+            // Assigned groups: only the target one remains.
+            $item->input['_groups_id_assign'] = [$groups_id];
+            unset($item->input['_additional_groups_assigns'], $item->input['_groups_id_assign_deleted']);
+        } elseif (array_key_exists('_groups_id_assign', $item->input)) {
+            // Assigned groups: the target one is added to the ones the update keeps.
+            $assigned = $item->input['_groups_id_assign'];
+            $assigned = is_array($assigned) ? $assigned : (empty($assigned) ? [] : [$assigned]);
+            if (!in_array($groups_id, array_map(intval(...), $assigned), true)) {
+                $assigned[] = $groups_id;
+            }
+            $item->input['_groups_id_assign'] = $assigned;
+        }
 
         // Assigned technicians: dropped by the escalation when the entity says so.
         $config = Config::getConfig((int) $item->fields['entities_id']);

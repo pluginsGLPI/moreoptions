@@ -329,6 +329,52 @@ class EscalationTest extends MoreOptionsTestCase
     }
 
     /**
+     * @return iterable<string, array{class-string<CommonITILObject>, bool}>
+     */
+    public static function removeOldGroupsProvider(): iterable
+    {
+        foreach ([Ticket::class, Change::class, Problem::class] as $itemtype) {
+            yield $itemtype . ' with "Remove the previously assigned groups" enabled' => [$itemtype, true];
+            yield $itemtype . ' with "Remove the previously assigned groups" disabled' => [$itemtype, false];
+        }
+    }
+
+    /**
+     * @param class-string<CommonITILObject> $itemtype
+     */
+    #[DataProvider('removeOldGroupsProvider')]
+    public function testRemoveOldGroupsAfterEscalation(string $itemtype, bool $remove_old_groups): void
+    {
+        $this->login();
+        $entities_id = $this->getTestRootEntity(true);
+        $this->assertIsInt($entities_id);
+        $this->enableEscalation($entities_id, ['escalate_remove_old_groups' => (int) $remove_old_groups]);
+
+        $source_group = $this->createGroup($entities_id, 'Source group');
+        $item = $this->createItem($itemtype, [
+            'name'              => 'Test escalation',
+            'content'           => 'Test content',
+            'entities_id'       => $entities_id,
+            '_groups_id_assign' => $source_group->getID(),
+        ]);
+        $this->assertInstanceOf(CommonITILObject::class, $item);
+
+        $target_group = $this->createGroup($entities_id, 'Target group');
+        $escalation = $this->createItem(Escalation::class, [
+            'itemtype'  => $item::class,
+            'items_id'  => $item->getID(),
+            'groups_id' => $target_group->getID(),
+        ]);
+        $this->assertSame([$source_group->getID()], json_decode($escalation->fields['groups_ids_source'], true));
+
+        // The source group is kept only when the option is disabled
+        $this->assertSame(
+            $remove_old_groups ? [$target_group->getID()] : [$source_group->getID(), $target_group->getID()],
+            $this->getAssignedGroupIds($item),
+        );
+    }
+
+    /**
      * @return iterable<string, array{class-string<CommonITILObject>, array<class-string<CommonITILObject>, int>, bool, int|null}>
      */
     public static function statusAfterEscalationProvider(): iterable

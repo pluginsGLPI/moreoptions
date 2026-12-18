@@ -299,6 +299,62 @@ class EscalationRuleTest extends MoreOptionsTestCase
     }
 
     /**
+     * With "Remove the previously assigned groups after escalation" disabled, the target group is
+     * added to the assigned groups, on a plain update as when saving the item form (which sends back
+     * the current actors).
+     *
+     * @param class-string<CommonITILObject>     $itemtype
+     * @param class-string<RuleCommonITILObject> $rule_class
+     */
+    #[DataProvider('itemtypeProvider')]
+    public function testEscalationKeepsOldGroups(string $itemtype, string $rule_class): void
+    {
+        $this->login();
+        $entities_id = $this->getTestRootEntity(true);
+        $this->assertIsInt($entities_id);
+        $this->configureEscalation($entities_id, ['escalate_is_active' => 1, 'escalate_remove_old_groups' => 0]);
+
+        $source_group = $this->createGroup($entities_id, 'Source group');
+        $target_group = $this->createGroup($entities_id, 'Target group');
+        $this->createEscalationRule($rule_class, RuleCommonITILObject::ONUPDATE, $target_group);
+
+        // Plain update
+        $item = $this->createItem($itemtype, [
+            'name'              => 'Test escalation',
+            'content'           => 'Test content',
+            'entities_id'       => $entities_id,
+            '_groups_id_assign' => $source_group->getID(),
+        ]);
+        $this->assertInstanceOf(CommonITILObject::class, $item);
+
+        $this->updateItem($itemtype, $item->getID(), ['name' => 'Please escalate-me']);
+
+        $this->assertSame([$source_group->getID(), $target_group->getID()], $this->getAssignedGroupIds($item));
+
+        // Update from the item form
+        $item = $this->createItem($itemtype, [
+            'name'              => 'Test escalation',
+            'content'           => 'Test content',
+            'entities_id'       => $entities_id,
+            '_groups_id_assign' => $source_group->getID(),
+        ]);
+        $this->assertInstanceOf(CommonITILObject::class, $item);
+
+        $this->updateItem($itemtype, $item->getID(), [
+            'name'    => 'Please escalate-me',
+            '_actors' => [
+                'requester' => [],
+                'observer'  => [],
+                'assign'    => [
+                    ['itemtype' => Group::class, 'items_id' => $source_group->getID()],
+                ],
+            ],
+        ]);
+
+        $this->assertSame([$source_group->getID(), $target_group->getID()], $this->getAssignedGroupIds($item));
+    }
+
+    /**
      * A rule matching on an actor change only escalates the item, although none of its columns changes.
      *
      * @param class-string<CommonITILObject>     $itemtype
