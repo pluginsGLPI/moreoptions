@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Added
 
+- Add translations management through Transifex
 - Option to keep the previously assigned groups after an escalation, migrated from the Escalade plugin
 
 ## [1.0.2+glpi12] - 2026-12-04
