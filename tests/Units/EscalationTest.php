@@ -892,6 +892,48 @@ class EscalationTest extends MoreOptionsTestCase
     }
 
     /**
+     * A user only allowed to see the items assigned to their groups no longer sees the item once
+     * escalated to another group: they are sent to the list of items instead of an error page.
+     *
+     * @param class-string<CommonITILObject> $itemtype
+     */
+    #[DataProvider('itemtypeProvider')]
+    public function testUrlAfterEscalation(string $itemtype): void
+    {
+        $this->login();
+        $entities_id = $this->getTestRootEntity(true);
+        $this->assertIsInt($entities_id);
+        $this->enableEscalation($entities_id, ['escalate_remove_old_groups' => 1]);
+
+        $source_group = $this->createGroup($entities_id, 'Source group');
+        $target_group = $this->createGroup($entities_id, 'Target group');
+        $item = $this->createItem($itemtype, [
+            'name'              => 'Test escalation',
+            'content'           => 'Test content',
+            'entities_id'       => $entities_id,
+            '_groups_id_assign' => $source_group->getID(),
+        ]);
+        $this->assertInstanceOf(CommonITILObject::class, $item);
+
+        $escalation = $this->createItem(Escalation::class, [
+            'itemtype'  => $itemtype,
+            'items_id'  => $item->getID(),
+            'groups_id' => $target_group->getID(),
+        ]);
+        $this->assertInstanceOf(Escalation::class, $escalation);
+
+        // Another user than the author of the item, only allowed to see the items assigned to their groups
+        $this->login('tech', 'tech');
+        $_SESSION['glpiactiveprofile'][$itemtype::$rightname] = $itemtype === Ticket::class ? Ticket::READASSIGN : CommonITILObject::READMY;
+
+        $_SESSION['glpigroups'] = [$source_group->getID()];
+        $this->assertSame($itemtype::getSearchURL(), $escalation->getUrlAfterEscalation());
+
+        $_SESSION['glpigroups'] = [$target_group->getID()];
+        $this->assertNull($escalation->getUrlAfterEscalation());
+    }
+
+    /**
      * An item of an entity where escalation is not enabled cannot be escalated, whatever the way
      * the escalation is created.
      *

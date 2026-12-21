@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - Option to keep the previously assigned groups after an escalation, migrated from the Escalade plugin
 
+### Fixed
+
+- Redirect to the list of items, instead of an error page, after escalating an item the user can no longer see
+
 ## [1.0.2+glpi12] - 2026-12-04
 
 ### Changed
