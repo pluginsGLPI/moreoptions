@@ -73,6 +73,7 @@ final class EscaladePluginMigrationTest extends EscalationTestCase
             EscaladePluginMigration::CONFIG_TABLE => "
                 `id` int {$key_sign} NOT NULL AUTO_INCREMENT,
                 `use_filter_assign_group` int NOT NULL DEFAULT '0',
+                `remove_group` int NOT NULL DEFAULT '1',
                 PRIMARY KEY (`id`)",
             EscaladePluginMigration::USERS_TABLE => "
                 `id` int {$key_sign} NOT NULL AUTO_INCREMENT,
@@ -116,7 +117,7 @@ final class EscaladePluginMigrationTest extends EscalationTestCase
             $DB->delete($table, ['id' => ['>', 0]]);
         }
 
-        $DB->update(EscaladePluginMigration::CONFIG_TABLE, ['use_filter_assign_group' => 0], ['id' => ['>', 0]]);
+        $DB->update(EscaladePluginMigration::CONFIG_TABLE, ['use_filter_assign_group' => 0, 'remove_group' => 1], ['id' => ['>', 0]]);
     }
 
     /**
@@ -138,6 +139,14 @@ final class EscaladePluginMigrationTest extends EscalationTestCase
         global $DB;
 
         $DB->updateOrInsert(EscaladePluginMigration::CONFIG_TABLE, ['use_filter_assign_group' => (int) $active], ['id' => 1]);
+    }
+
+    private function setEscaladeRemoveGroup(bool $remove): void
+    {
+        /** @var DBmysql $DB */
+        global $DB;
+
+        $DB->updateOrInsert(EscaladePluginMigration::CONFIG_TABLE, ['remove_group' => (int) $remove], ['id' => 1]);
     }
 
     /**
@@ -330,6 +339,35 @@ final class EscaladePluginMigrationTest extends EscalationTestCase
         $this->assertTrue($result->isFullyProcessed());
 
         $this->assertSame(1, (int) Config::getConfig(0, false)->fields['escalate_group_filter_is_active']);
+    }
+
+    public function testKeptGroupsAreKeptInTheRootEntity(): void
+    {
+        global $DB;
+
+        $this->login();
+        $this->updateItem(Config::class, Config::getConfig(0, false)->getID(), ['escalate_remove_old_groups' => 1]);
+        $this->setEscaladeRemoveGroup(false);
+
+        $result = (new EscaladePluginMigration($DB))->execute();
+        $this->assertTrue($result->isFullyProcessed());
+        $this->assertFalse($result->hasErrors());
+
+        $this->assertSame(0, (int) Config::getConfig(0, false)->fields['escalate_remove_old_groups']);
+    }
+
+    public function testRemovedGroupsChangeNothing(): void
+    {
+        global $DB;
+
+        $this->login();
+        $this->updateItem(Config::class, Config::getConfig(0, false)->getID(), ['escalate_remove_old_groups' => 0]);
+        $this->setEscaladeRemoveGroup(true);
+
+        $result = (new EscaladePluginMigration($DB))->execute();
+        $this->assertTrue($result->isFullyProcessed());
+
+        $this->assertSame(0, (int) Config::getConfig(0, false)->fields['escalate_remove_old_groups']);
     }
 
     public function testUserBypassesAreReported(): void

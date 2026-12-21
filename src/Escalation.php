@@ -453,7 +453,7 @@ class Escalation extends CommonDBTM
     /**
      * Applies the escalation to the escalated item, through the group link hook (see
      * self::escalate()): assigns the target group with `_plugin_moreoptions_escalade`, which drops
-     * the other assigned groups. Its notification is deferred until they are dropped.
+     * the other assigned groups when the entity says so. Its notification is deferred until they are dropped.
      */
     public function post_addItem()
     {
@@ -633,7 +633,8 @@ class Escalation extends CommonDBTM
     /**
      * Hooked on {@link \Glpi\Plugin\Hooks::ITEM_ADD} for Group_Ticket, Change_Group and
      * Group_Problem. Only group links added with `_plugin_moreoptions_escalade => true` in their
-     * input are escalations: the new group then replaces the previously assigned ones.
+     * input are escalations: the new group then replaces the previously assigned ones, unless the
+     * entity keeps them (see self::removesPreviousGroups()).
      */
     public static function escalate(CommonITILActor $group_link): void
     {
@@ -645,11 +646,13 @@ class Escalation extends CommonDBTM
             return;
         }
 
-        self::keepOnlyAssignedGroup($group_link);
-
         $item = getItemForItemtype($group_link::$itemtype_1 ?? '');
         if (!$item instanceof CommonITILObject || !$item->getFromDB((int) $group_link->fields[$group_link::$items_id_1])) {
             return;
+        }
+
+        if (self::removesPreviousGroups($item)) {
+            self::keepOnlyAssignedGroup($group_link);
         }
 
         self::removeTechnician($item);
@@ -657,6 +660,17 @@ class Escalation extends CommonDBTM
 
         // Raised once the previous actors are dropped, so that they are not notified as in charge.
         NotificationEvent::raiseEvent('assign_group', $item);
+    }
+
+    /**
+     * Whether escalating the item drops the groups assigned to it before ("Remove the previously
+     * assigned groups after escalation" option of its entity), or adds the target group to them.
+     */
+    public static function removesPreviousGroups(CommonITILObject $item): bool
+    {
+        $config = Config::getConfig((int) $item->fields['entities_id']);
+
+        return (int) ($config->fields['escalate_remove_old_groups'] ?? 1) === 1;
     }
 
     /**

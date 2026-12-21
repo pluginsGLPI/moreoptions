@@ -55,6 +55,9 @@ use Override;
  * - the activation of the filter (`use_filter_assign_group`) becomes the one of the root entity,
  *   which its sub-entities inherit unless they define their own.
  *
+ * The "Remove old assign group on new group assign" option of Escalade (`remove_group`) also
+ * becomes the "Remove the previously assigned groups after escalation" option of the root entity.
+ *
  * The bypass of the filter by user of Escalade cannot be migrated: MoreOptions allows profiles to
  * bypass it (see Config `escalate_group_filter_bypass_profiles`).
  */
@@ -87,7 +90,7 @@ final class EscaladePluginMigration extends AbstractPluginMigration
         return $this->checkDbFieldsExists([
             self::LINKS_TABLE     => ['id', 'groups_id_source', 'groups_id_destination'],
             Group_Link::getTable() => ['id', 'groups_id_source', 'groups_id_destination', 'entities_id', 'link_type'],
-            Config::getTable()     => ['id', 'entities_id', 'escalate_group_filter_is_active'],
+            Config::getTable()     => ['id', 'entities_id', 'escalate_group_filter_is_active', 'escalate_remove_old_groups'],
         ]);
     }
 
@@ -98,6 +101,7 @@ final class EscaladePluginMigration extends AbstractPluginMigration
         $this->warnAboutLoops();
         $this->migrateFilterActivation();
         $this->warnAboutUserBypasses();
+        $this->migrateRemoveGroup();
 
         return true;
     }
@@ -243,6 +247,33 @@ final class EscaladePluginMigration extends AbstractPluginMigration
         $this->importItem(
             Config::class,
             ['entities_id' => 0, 'escalate_group_filter_is_active' => 1],
+            ['entities_id' => 0],
+        );
+    }
+
+    /**
+     * Escalade keeping the previously assigned groups, in all the entities, makes the root entity
+     * keep them. Escalade removing them changes nothing: MoreOptions removes them by default, and
+     * may have been set since.
+     */
+    private function migrateRemoveGroup(): void
+    {
+        if (!$this->db->tableExists(self::CONFIG_TABLE) || !$this->db->fieldExists(self::CONFIG_TABLE, 'remove_group')) {
+            return;
+        }
+
+        $escalade_config = $this->db->request([
+            'SELECT' => ['remove_group'],
+            'FROM'   => self::CONFIG_TABLE,
+            'WHERE'  => ['id' => 1],
+        ])->current();
+        if ($escalade_config === null || (int) $escalade_config['remove_group'] !== 0) {
+            return;
+        }
+
+        $this->importItem(
+            Config::class,
+            ['entities_id' => 0, 'escalate_remove_old_groups' => 0],
             ['entities_id' => 0],
         );
     }

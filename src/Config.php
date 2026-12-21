@@ -581,6 +581,7 @@ class Config extends CommonDBTM
                     'rows'  => [
                         ['key' => 'escalate_is_active', 'kind' => 'yes_no', 'label' => __('Activate escalation', 'moreoptions')],
                         ['key' => 'escalate_remove_technician', 'kind' => 'yes_no', 'label' => __('Remove technician after escalation', 'moreoptions')],
+                        ['key' => 'escalate_remove_old_groups', 'kind' => 'yes_no', 'label' => __('Remove the previously assigned groups after escalation', 'moreoptions')],
                         ['key' => 'escalade_status_after_escalation_ticket', 'kind' => 'status', 'label' => __('Ticket status after escalation', 'moreoptions')],
                         ['key' => 'escalade_status_after_escalation_change', 'kind' => 'status', 'label' => __('Change status after escalation', 'moreoptions')],
                         ['key' => 'escalade_status_after_escalation_problem', 'kind' => 'status', 'label' => __('Problem status after escalation', 'moreoptions')],
@@ -870,6 +871,7 @@ class Config extends CommonDBTM
                 `assign_technician_from_task_problem` tinyint NOT NULL DEFAULT '0',
                 `escalate_is_active` tinyint NOT NULL DEFAULT '0',
                 `escalate_remove_technician` tinyint NOT NULL DEFAULT '0',
+                `escalate_remove_old_groups` tinyint NOT NULL DEFAULT '1',
                 `escalade_status_after_escalation_ticket` tinyint NOT NULL DEFAULT '0',
                 `escalade_status_after_escalation_change` tinyint NOT NULL DEFAULT '0',
                 `escalade_status_after_escalation_problem` tinyint NOT NULL DEFAULT '0',
@@ -924,6 +926,12 @@ class Config extends CommonDBTM
         if (!$DB->fieldExists($table, 'escalate_group_filter_bypass_profiles')) {
             $migration->addField($table, 'escalate_group_filter_bypass_profiles', 'text');
             $new_inherited_fields[] = 'escalate_group_filter_bypass_profiles';
+        }
+
+        // Previously assigned groups were always removed by an escalation: still the default.
+        if (!$DB->fieldExists($table, 'escalate_remove_old_groups')) {
+            $migration->addField($table, 'escalate_remove_old_groups', 'bool', ['value' => '1', 'after' => 'escalate_remove_technician']);
+            $new_inherited_fields[] = 'escalate_remove_old_groups';
         }
 
         $migration->executeMigration();
