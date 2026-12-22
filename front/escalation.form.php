@@ -41,6 +41,16 @@ if (isset($_POST['add'])) {
     $escalation = new Escalation();
     $escalation->check(-1, CREATE, $_POST);
     $escalation->add($_POST);
+
+    $url = $escalation->getUrlAfterEscalation();
+    if ($url !== null) {
+        Session::addMessageAfterRedirect(
+            __s('You have been redirected because you no longer have access to this item'),
+            true,
+            ERROR,
+        );
+        Html::redirect($url);
+    }
 }
 
 Html::back();

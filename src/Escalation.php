@@ -180,6 +180,19 @@ class Escalation extends CommonDBTM
     }
 
     /**
+     * The list URL of the escalated item when the user can no longer see it, null otherwise.
+     */
+    public function getUrlAfterEscalation(): ?string
+    {
+        $item = $this->getEscalatedItem($this->fields);
+        if (!$item instanceof CommonITILObject || $item->can($item->getID(), READ)) {
+            return null;
+        }
+
+        return $item::getSearchURL();
+    }
+
+    /**
      * `is_private` is an "internal" flag, like for followups, not a "personal" one: without this,
      * CommonDBTM::can() would grant every right to the author of a private escalation, the
      * creation included, whatever its item.
